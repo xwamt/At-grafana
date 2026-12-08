@@ -9,6 +9,7 @@ import {
   createBridgeToken,
   FsBridgePublisher,
   timingSafeEqualToken,
+  type BridgeTargetSummary,
   type HostApp
 } from '@at-series/mcp-hub';
 import type { GrafanaAgentToolService } from '../agent/GrafanaAgentToolService';
@@ -238,7 +239,7 @@ export function createBridgeRequestHandler(dependencies: BridgeHandlerDependenci
       const method = request.method.toUpperCase();
 
       if (path === '/health' && (method === 'GET' || method === 'POST')) {
-        return json(200, buildHealthResponse(dependencies, pluginDisplayName));
+        return json(200, await buildHealthResponse(dependencies, pluginDisplayName));
       }
 
       if (path === '/tools' && method === 'GET') {
@@ -265,7 +266,37 @@ export function createBridgeRequestHandler(dependencies: BridgeHandlerDependenci
   };
 }
 
-function buildHealthResponse(dependencies: BridgeHandlerDependencies, pluginDisplayName: string) {
+function toOriginEndpoint(rawUrl: string): string | undefined {
+  try {
+    return new URL(rawUrl).origin;
+  } catch {
+    return undefined;
+  }
+}
+
+async function buildHealthResponse(
+  dependencies: BridgeHandlerDependencies,
+  pluginDisplayName: string
+) {
+  let targets: BridgeTargetSummary[] | undefined;
+  if (typeof dependencies.toolService?.listAuthorizedInstancesForHealth === 'function') {
+    try {
+      const authorized = await dependencies.toolService.listAuthorizedInstancesForHealth();
+      targets = authorized.map((instance) => {
+        const endpoint = toOriginEndpoint(instance.url);
+        return {
+          id: instance.id,
+          name: instance.label || instance.id,
+          kind: 'grafana',
+          state: 'configured' as const,
+          ...(endpoint ? { endpoint } : {})
+        };
+      });
+    } catch {
+      targets = [];
+    }
+  }
+
   return {
     ok: true,
     protocolVersion: AT_SERIES_PROTOCOL_VERSION,
@@ -276,7 +307,8 @@ function buildHealthResponse(dependencies: BridgeHandlerDependencies, pluginDisp
     hostApp: dependencies.hostApp,
     pid: process.pid,
     updatedAt: Date.now(),
-    toolCount: AT_GRAFANA_TOOL_CATALOG.length
+    toolCount: AT_GRAFANA_TOOL_CATALOG.length,
+    ...(targets !== undefined ? { targets } : {})
   };
 }
 

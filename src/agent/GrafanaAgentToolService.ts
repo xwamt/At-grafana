@@ -424,6 +424,17 @@ export class GrafanaAgentToolService {
     return { ok: true, result };
   }
 
+  /**
+   * Read-only local-config listing for Bridge `GET /health.targets` (v1 §7.4).
+   * Enforces the same ADR-004 `allowBackgroundAccess` gate as `grafana_list_instances`.
+   */
+  async listAuthorizedInstancesForHealth(): Promise<Array<{ id: string; label: string; url: string }>> {
+    const instances = await this.deps.configManager.listInstances();
+    return instances
+      .filter((instance) => instance.allowBackgroundAccess)
+      .map((instance) => ({ id: instance.id, label: instance.label, url: instance.url }));
+  }
+
   private async withAuthorizedClient<Schema extends z.ZodType<{ instanceId: string }>>(
     schema: Schema,
     args: unknown,

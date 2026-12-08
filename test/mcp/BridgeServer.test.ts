@@ -40,6 +40,35 @@ describe('BridgeServer request handler', () => {
     expect(response.body).toMatchObject({ ok: true, pluginId: AT_GRAFANA_PLUGIN_ID, toolCount: AT_GRAFANA_TOOL_CATALOG.length });
   });
 
+  it('reports authorized Grafana targets with origin-only endpoints in /health', async () => {
+    const toolService = {
+      invoke: vi.fn(),
+      listAuthorizedInstancesForHealth: vi.fn(async () => [
+        {
+          id: 'graf-1',
+          label: 'Prod Grafana',
+          url: 'https://admin:secret@grafana.example.com:8443/d/abc?orgId=1'
+        }
+      ])
+    } as unknown as GrafanaAgentToolService;
+
+    const response = await handler({ toolService })({
+      method: 'GET',
+      path: '/health',
+      headers: { [AT_SERIES_TOKEN_HEADER]: TOKEN }
+    });
+    expect(response.status).toBe(200);
+    expect((response.body as { targets: unknown }).targets).toEqual([
+      {
+        id: 'graf-1',
+        name: 'Prod Grafana',
+        kind: 'grafana',
+        state: 'configured',
+        endpoint: 'https://grafana.example.com:8443'
+      }
+    ]);
+  });
+
   it('lists the full Task 5.1 management tool catalog', async () => {
     const response = await handler()({
       method: 'GET',

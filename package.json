@@ -2,7 +2,7 @@
   "name": "at-grafana",
   "displayName": "%atGrafana.displayName%",
   "description": "%atGrafana.description%",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "publisher": "local",
   "license": "MIT",
   "icon": "media/at-grafana-icon.png",
@@ -287,7 +287,7 @@
     "package": "npm run build && npm run copy:hub && node scripts/package.mjs"
   },
   "dependencies": {
-    "@at-series/mcp-hub": "^0.3.4",
+    "@at-series/mcp-hub": "^0.4.0",
     "zod": "^3.25.76"
   },
   "devDependencies": {
